@@ -9,18 +9,12 @@ library(mlbplotR)
 
 # ── Helper: fetch & merge data ────────────────────────────────────────────────
 
-load_data <- function() {
+load_data <- function(yr) {
   
   # --- Standings via MLB Stats API -------------------------------------------
   # Fetch AL (103) and NL (114) separately; comma-separated league_id not supported.
   # standings_raw contains list-columns (nested JSON); extract scalar fields with
   # [[ ]] before any join to avoid Cartesian explosions.
-  division_map <- c(
-    "200" = "AL West",  "201" = "AL East",  "202" = "AL Central",
-    "203" = "NL West",  "204" = "NL East",  "205" = "NL Central"
-  )
-
-  yr <- as.integer(format(Sys.Date(), "%Y"))
   standings_raw <- bind_rows(
     mlb_standings(season = yr, standings_type = "regularSeason", league_id = 103),
     mlb_standings(season = yr, standings_type = "regularSeason", league_id = 104)
@@ -28,11 +22,10 @@ load_data <- function() {
 
   # Extract only the scalar columns we need into a plain tibble
   standings <- tibble(
-    team_id       = as.integer(standings_raw[["team_records_team_id"]]),
-    wins          = as.integer(standings_raw[["team_records_wins"]]),
-    losses        = as.integer(standings_raw[["team_records_losses"]]),
-    win_pct       = as.numeric(standings_raw[["team_records_winning_percentage"]]),
-    division_name = division_map[as.character(standings_raw[["division_id"]])]
+    team_id = as.integer(standings_raw[["team_records_team_id"]]),
+    wins    = as.integer(standings_raw[["team_records_wins"]]),
+    losses  = as.integer(standings_raw[["team_records_losses"]]),
+    win_pct = as.numeric(standings_raw[["team_records_winning_percentage"]])
   )
 
   # Get team_abbr from mlbplotR by joining on numeric team_id
@@ -178,19 +171,18 @@ ui <- fluidPage(
 
   h2("MLB PAYROLL vs WIN-LOSS %"),
   div(class = "subtitle",
-      paste0("Live data via baseballr  ·  ", format(Sys.Date(), "%B %d, %Y"))),
+      paste0("Live data via baseballr  ·  ", format(Sys.Date(), "%B %d, %Y")),
+      tags$span(" · "),
+      tags$a(href = "https://github.com/ed-murphy/mlb-app", target = "_blank",
+             style = "color: #58a6ff; text-decoration: none;",
+             "GitHub")),
 
   fluidRow(
     column(3,
       div(class = "well",
         selectInput("season_yr", "Season",
-                    choices = 2021:as.integer(format(Sys.Date(), "%Y")),
+                    choices = rev(2000:as.integer(format(Sys.Date(), "%Y"))),
                     selected = as.integer(format(Sys.Date(), "%Y"))),
-        checkboxGroupInput("divisions", "Show Divisions",
-          choices = c("AL East","AL Central","AL West",
-                      "NL East","NL Central","NL West"),
-          selected = c("AL East","AL Central","AL West",
-                       "NL East","NL Central","NL West")),
         actionButton("refresh", "↻  Refresh Data", class = "btn-primary"),
         div(id = "status_msg", textOutput("status"))
       )
@@ -221,33 +213,27 @@ server <- function(input, output, session) {
 
   rv <- reactiveValues(data = NULL, error = NULL, loading = FALSE)
 
-  # Load on startup
-  observe({
+  do_load <- function() {
     rv$loading <- TRUE
     rv$error   <- NULL
     tryCatch({
-      rv$data <- load_data()
+      rv$data <- load_data(as.integer(input$season_yr))
     }, error = function(e) {
       msg <- paste(conditionMessage(e), collapse = " ")[[1]]
       message("[load_data error] ", msg)
       rv$error <- msg
     })
     rv$loading <- FALSE
-  })
+  }
+
+  # Load on startup
+  observe({ do_load() })
+
+  # Reload when year changes
+  observeEvent(input$season_yr, { do_load() }, ignoreInit = TRUE)
 
   # Reload on button press
-  observeEvent(input$refresh, {
-    rv$loading <- TRUE
-    rv$error   <- NULL
-    tryCatch({
-      rv$data <- load_data()
-    }, error = function(e) {
-      msg <- paste(conditionMessage(e), collapse = " ")[[1]]
-      message("[load_data error] ", msg)
-      rv$error <- msg
-    })
-    rv$loading <- FALSE
-  })
+  observeEvent(input$refresh, { do_load() })
 
   output$status <- renderText({
     if (rv$loading) "Loading data…"
@@ -259,7 +245,7 @@ server <- function(input, output, session) {
   # Filtered data
   filtered <- reactive({
     req(rv$data)
-    rv$data %>% filter(division_name %in% input$divisions)
+    rv$data
   })
 
   # Linear model
