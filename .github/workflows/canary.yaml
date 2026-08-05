@@ -1,0 +1,88 @@
+name: scrape-canary
+
+# The app scrapes Spotrac's HTML. When their layout changes the parse breaks,
+# and without this the first sign of it is a broken chart in front of a user.
+# This checks the live path daily and files an issue when it stops working.
+
+on:
+  schedule:
+    - cron: "17 13 * * *"   # 13:17 UTC daily
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-renv@v2
+
+      - name: Check the live scrape
+        id: canary
+        run: |
+          set -o pipefail
+          Rscript tools/canary.R 2>&1 | tee canary.log
+
+      - name: Open an issue on failure
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            let log = '(no output captured)';
+            try { log = fs.readFileSync('canary.log', 'utf8'); } catch (e) {}
+
+            const title = 'Scrape canary failing: Spotrac payroll parse broke';
+            const body = [
+              'The scheduled canary could not fetch and merge a full 30-team',
+              'season from the live sources.',
+              '',
+              '```',
+              log.slice(-4000),
+              '```',
+              '',
+              'Likely fixes:',
+              '- Spotrac changed its table markup -> update `parse_payroll_table()`',
+              '  in `R/data.R` and re-record the fixture with',
+              '  `Rscript data-raw/record_fixture.R`.',
+              '- A franchise rebranded -> add the old code to',
+              '  `SPOTRAC_ABBR_FIXES`.',
+              '',
+              `Run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`
+            ].join('\n');
+
+            // Reuse the open issue instead of filing a new one every day.
+            const existing = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'canary'
+            });
+
+            if (existing.data.length > 0) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.data[0].number,
+                body: `Still failing as of ${new Date().toISOString()}.`
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+                labels: ['canary']
+              });
+            }

@@ -1,0 +1,250 @@
+/* mlb-app — dark theme.
+   Font stacks name concrete fallbacks so the layout stays intact if the
+   Google Fonts request is blocked or slow; only the lettering changes. */
+
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;600&display=swap');
+
+:root {
+  --bg: #0d1117;
+  --surface: #161b22;
+  --surface-2: #21262d;
+  --border: #30363d;
+  --ink: #e6edf3;
+  --ink-dim: #c9d1d9;
+  --ink-muted: #8b949e;
+  --accent: #58a6ff;
+  --over: #388bfd;
+  --under: #db6d28;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, 'Cascadia Mono',
+               Menlo, Consolas, monospace;
+  --font-display: 'Bebas Neue', 'Arial Narrow', Impact, sans-serif;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  margin: 0;
+  padding: 20px 30px;
+}
+
+h2 {
+  font-family: var(--font-display);
+  font-size: 2.6rem;
+  letter-spacing: 0.08em;
+  color: #f0f6fc;
+  margin-bottom: 0;
+}
+
+.subtitle {
+  color: var(--ink-muted);
+  font-size: 0.78rem;
+  margin-top: 4px;
+  margin-bottom: 24px;
+  letter-spacing: 0.04em;
+}
+
+.subtitle a { color: var(--accent); text-decoration: none; }
+.subtitle a:hover { text-decoration: underline; }
+
+.well {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 18px;
+}
+
+.btn-primary {
+  background-color: #238636;
+  border-color: #238636;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+  padding: 8px 20px;
+  border-radius: 6px;
+}
+.btn-primary:hover { background-color: #2ea043; border-color: #2ea043; }
+
+/* Keyboard focus must stay visible — the default outline is invisible here. */
+.btn-primary:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+#status_msg {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  margin-top: 10px;
+  min-height: 18px;
+}
+
+.status-error { color: #f85149; }
+
+.card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px 20px;
+  margin-top: 20px;
+}
+
+.card h4 {
+  font-family: var(--font-display);
+  font-size: 1.7rem;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+  margin-top: 0;
+  margin-bottom: 12px;
+}
+
+pre {
+  background-color: var(--bg) !important;
+  border: 1px solid var(--border);
+  color: var(--ink-dim);
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  border-radius: 6px;
+  padding: 14px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}
+
+.stat-row {
+  display: flex;
+  gap: 14px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.stat-chip {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 8px 18px;
+  font-size: 1rem;
+  color: var(--ink-dim);
+  white-space: nowrap;
+}
+.stat-chip span { color: var(--accent); font-weight: 600; }
+
+.plot-container {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px;
+}
+
+/* Hover tooltip on the season scatter */
+.hover-host { position: relative; }
+
+.hover-tip {
+  position: absolute;
+  z-index: 20;
+  pointer-events: none;
+  background: rgba(13, 17, 23, 0.96);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--ink-dim);
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+
+.hover-tip-team {
+  color: var(--accent);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  margin-bottom: 2px;
+}
+
+.note {
+  color: var(--ink-muted);
+  font-size: 0.92rem;
+  margin-bottom: 14px;
+  line-height: 1.5;
+}
+
+/* Tabs */
+.nav-tabs { border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+.nav-tabs > li > a {
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+  border: none;
+  background: transparent;
+}
+.nav-tabs > li > a:hover { color: var(--ink); background: var(--surface-2); }
+.nav-tabs > li.active > a,
+.nav-tabs > li.active > a:hover,
+.nav-tabs > li.active > a:focus {
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-bottom-color: var(--surface);
+}
+
+/* Inputs */
+.form-control, .selectize-input, .selectize-dropdown {
+  background-color: var(--surface-2) !important;
+  color: var(--ink) !important;
+  border-color: var(--border) !important;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+}
+.selectize-dropdown .active { background-color: #2d3540 !important; }
+.control-label {
+  color: var(--ink-muted);
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  font-weight: 400;
+}
+.checkbox label, .radio label { color: var(--ink-dim); font-size: 0.85rem; }
+
+/* Data table */
+.table-wrap { overflow-x: auto; }
+table.mlb-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  color: var(--ink-dim);
+}
+table.mlb-table th {
+  text-align: right;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--ink-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+table.mlb-table th:first-child,
+table.mlb-table td:first-child { text-align: left; }
+table.mlb-table td {
+  text-align: right;
+  padding: 7px 10px;
+  border-bottom: 1px solid rgba(48, 54, 61, 0.5);
+  white-space: nowrap;
+}
+table.mlb-table tr:hover td { background: var(--surface-2); }
+td.pos { color: var(--over); }
+td.neg { color: var(--under); }
+
+/* Visually hidden, still read by screen readers. */
+.sr-only-text {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 900px) {
+  body { padding: 16px; }
+  h2 { font-size: 2rem; }
+}
