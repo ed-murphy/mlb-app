@@ -76,11 +76,10 @@ test_that("model handles a season with no games played", {
   expect_null(fit_payroll_model(df))
 })
 
-test_that("log fitting rejects non-positive payroll", {
+test_that("teams with non-positive payroll are dropped from the fit", {
   df <- fake_season()
   df$payroll_m[1] <- 0
-  fit <- fit_payroll_model(df, log_x = TRUE)
-  # The zero-payroll row is dropped rather than producing -Inf.
+  fit <- fit_payroll_model(df)
   expect_equal(nrow(stats::model.frame(fit)), nrow(df) - 1)
 })
 
@@ -107,4 +106,22 @@ test_that("interpret_r2 and format_p cover their boundaries", {
   expect_equal(format_p(0.0001), "< 0.001")
   expect_equal(format_p(0.037), "0.037")
   expect_equal(format_p(NA), "--")
+})
+
+test_that("interpret_rho covers its boundaries and handles sign", {
+  expect_equal(interpret_rho(0.10), "barely")
+  expect_equal(interpret_rho(0.30), "loosely")
+  expect_equal(interpret_rho(0.50), "moderately")
+  expect_equal(interpret_rho(0.70), "closely")
+  expect_equal(interpret_rho(0.90), "very closely")
+  expect_equal(interpret_rho(NA_real_), "indeterminately")
+
+  # Strength, not direction: a strong negative reads as strong.
+  expect_equal(interpret_rho(-0.85), "very closely")
+})
+
+test_that("format_p_label keeps the operator inside the label", {
+  expect_equal(format_p_label(0.0001), "p < 0.001")
+  expect_equal(format_p_label(0.037), "p = 0.037")
+  expect_equal(format_p_label(NA), "p unavailable")
 })

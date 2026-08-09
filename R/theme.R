@@ -26,7 +26,11 @@ PAL <- list(
 )
 
 #' ggplot theme matching the app's dark surface.
-theme_mlb <- function(base_size = 12) {
+#'
+#' Chart text is sized here rather than in CSS -- plots render to a raster, so
+#' the stylesheet cannot reach inside them. These sizes are set to read at the
+#' same weight as the surrounding page.
+theme_mlb <- function(base_size = 15) {
   ggplot2::theme_minimal(base_size = base_size, base_family = "mono") +
     ggplot2::theme(
       plot.background   = ggplot2::element_rect(fill = PAL$surface, color = NA),
@@ -35,14 +39,14 @@ theme_mlb <- function(base_size = 12) {
                                                 linewidth = 0.5),
       panel.grid.minor  = ggplot2::element_blank(),
       axis.text         = ggplot2::element_text(color = PAL$ink_muted,
-                                                size = 10),
-      axis.title        = ggplot2::element_text(color = PAL$ink_dim, size = 13),
-      plot.title        = ggplot2::element_text(color = PAL$ink, size = 14,
+                                                size = 13),
+      axis.title        = ggplot2::element_text(color = PAL$ink_dim, size = 16),
+      plot.title        = ggplot2::element_text(color = PAL$ink, size = 18,
                                                 face = "bold"),
       plot.subtitle     = ggplot2::element_text(color = PAL$ink_muted,
-                                                size = 10),
-      plot.caption      = ggplot2::element_text(color = PAL$ink_muted, size = 9,
-                                                hjust = 0),
+                                                size = 13),
+      plot.caption      = ggplot2::element_text(color = PAL$ink_muted,
+                                                size = 12, hjust = 0),
       legend.background = ggplot2::element_rect(fill = PAL$surface, color = NA),
       legend.text       = ggplot2::element_text(color = PAL$ink_muted),
       legend.title      = ggplot2::element_text(color = PAL$ink_dim),
@@ -57,7 +61,7 @@ theme_mlb <- function(base_size = 12) {
 message_plot <- function(msg, color = PAL$ink_muted) {
   ggplot2::ggplot() +
     ggplot2::annotate("text", x = 0, y = 0, label = msg, color = color,
-                      size = 4.2, family = "mono", lineheight = 1.4) +
+                      size = 5.2, family = "mono", lineheight = 1.4) +
     ggplot2::theme_void(base_family = "mono") +
     ggplot2::theme(
       plot.background  = ggplot2::element_rect(fill = PAL$surface, color = NA),

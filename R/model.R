@@ -2,18 +2,14 @@
 
 #' Fit win% against payroll for a single season.
 #'
-#' @param df   A season table from load_season().
-#' @param x    Predictor: "payroll_m" (dollars) or "payroll_pct_avg"
-#'             (share of league average).
-#' @param log_x Fit against log(payroll) instead of raw payroll. The dollar
-#'             spread is wide and right-skewed, so a log fit is often the more
-#'             honest functional form.
-fit_payroll_model <- function(df, x = "payroll_m", log_x = FALSE) {
+#' @param df A season table from load_season().
+#' @param x  Column holding the predictor.
+fit_payroll_model <- function(df, x = "payroll_m") {
   stopifnot(x %in% names(df))
   d <- df[!is.na(df$win_pct) & !is.na(df[[x]]) & df[[x]] > 0, , drop = FALSE]
   if (nrow(d) < 3) return(NULL)
 
-  d$.x <- if (log_x) log(d[[x]]) else d[[x]]
+  d$.x <- d[[x]]
   stats::lm(win_pct ~ .x, data = d)
 }
 
@@ -46,14 +42,13 @@ model_stats <- function(fit, df, x = "payroll_m") {
 #' The band is `predict(interval = "confidence")`, not a fixed-width ribbon --
 #' it narrows where the data is dense and widens at the extremes, which is the
 #' whole point of drawing it.
-prediction_band <- function(fit, df, x = "payroll_m", log_x = FALSE,
-                            n = 120, level = 0.95) {
+prediction_band <- function(fit, df, x = "payroll_m", n = 120, level = 0.95) {
   if (is.null(fit)) return(NULL)
   rng <- range(df[[x]][df[[x]] > 0], na.rm = TRUE)
   grid <- seq(rng[1], rng[2], length.out = n)
 
-  newdata <- data.frame(.x = if (log_x) log(grid) else grid)
-  ci <- stats::predict(fit, newdata, interval = "confidence", level = level)
+  ci <- stats::predict(fit, data.frame(.x = grid),
+                       interval = "confidence", level = level)
 
   # Deliberately not named `fit`/`x`: these columns get referenced inside
   # aes(), where they would shadow the caller's arguments of the same name.
@@ -91,13 +86,13 @@ payroll_residuals <- function(fit, df, x = "payroll_m") {
 #'
 #' A single season's R-squared on 30 teams is noisy enough to flip sign-of-story
 #' year to year; the trend across seasons is the more defensible claim.
-season_trend <- function(all_seasons, x = "payroll_m", log_x = FALSE) {
+season_trend <- function(all_seasons, x = "payroll_m") {
   if (is.null(all_seasons) || nrow(all_seasons) == 0) return(NULL)
 
   seasons <- sort(unique(all_seasons$season))
   rows <- lapply(seasons, function(yr) {
     d <- all_seasons[all_seasons$season == yr, , drop = FALSE]
-    fit <- fit_payroll_model(d, x = x, log_x = log_x)
+    fit <- fit_payroll_model(d, x = x)
     st <- model_stats(fit, d, x = x)
     if (is.null(st)) return(NULL)
     data.frame(
@@ -123,9 +118,34 @@ interpret_r2 <- function(r2) {
   else "a meaningful relationship."
 }
 
+#' Plain-language reading of a Spearman rank correlation.
+#'
+#' Returns an adverb that reads naturally *before* the verb ("they <x> agree").
+#' Placing it after produces "they agree barely", which is awkward.
+#' Describes strength only, so a strong negative reads as strong.
+interpret_rho <- function(rho) {
+  if (is.na(rho)) return("indeterminately")
+  a <- abs(rho)
+  if (a < 0.2) "barely"
+  else if (a < 0.4) "loosely"
+  else if (a < 0.6) "moderately"
+  else if (a < 0.8) "closely"
+  else "very closely"
+}
+
 #' Format a p-value for display.
 format_p <- function(p) {
   if (is.null(p) || is.na(p)) "--"
   else if (p < 0.001) "< 0.001"
   else sprintf("%.3f", p)
+}
+
+#' Format a p-value with its symbol, for use mid-sentence.
+#'
+#' "p 0.037" reads badly, and "p = < 0.001" is worse; the comparison operator
+#' has to move inside.
+format_p_label <- function(p) {
+  if (is.null(p) || is.na(p)) "p unavailable"
+  else if (p < 0.001) "p < 0.001"
+  else sprintf("p = %.3f", p)
 }

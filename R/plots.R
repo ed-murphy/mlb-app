@@ -1,19 +1,8 @@
 # Chart construction. Each function takes plain data and returns a ggplot, so
 # the plots can be rendered and eyeballed outside a running Shiny session.
 
-#' Axis label for whichever payroll measure is in use.
-payroll_axis_label <- function(x, log_x = FALSE) {
-  base <- if (x == "payroll_pct_avg") {
-    "Payroll (% of league average)"
-  } else {
-    "Payroll (millions of $)"
-  }
-  if (log_x) paste0(base, " -- log scale") else base
-}
-
 #' Scatter of win% against payroll, with team logos and a real 95% CI band.
-plot_payroll_scatter <- function(df, fit, band, x = "payroll_m",
-                                 log_x = FALSE) {
+plot_payroll_scatter <- function(df, fit, band, x = "payroll_m") {
   df$.x <- df[[x]]
 
   p <- ggplot2::ggplot(df, ggplot2::aes(x = .x, y = win_pct))
@@ -40,23 +29,14 @@ plot_payroll_scatter <- function(df, fit, band, x = "payroll_m",
       ggplot2::aes(team_abbr = team_abbr), width = 0.055, alpha = 0.95
     ) +
     ggplot2::scale_y_continuous(labels = scales::percent_format(accuracy = 1)) +
-    ggplot2::labs(x = payroll_axis_label(x, log_x), y = "Win percentage") +
+    ggplot2::scale_x_continuous(
+      labels = scales::label_dollar(suffix = "M"),
+      expand = ggplot2::expansion(mult = c(0.06, 0.06))
+    ) +
+    ggplot2::labs(x = "Payroll (millions of $)", y = "Win percentage") +
     theme_mlb()
 
-  x_labels <- if (x == "payroll_pct_avg") {
-    scales::label_number(suffix = "%")
-  } else {
-    scales::label_dollar(suffix = "M")
-  }
-
-  p + if (log_x) {
-    ggplot2::scale_x_log10(labels = x_labels)
-  } else {
-    ggplot2::scale_x_continuous(
-      labels = x_labels,
-      expand = ggplot2::expansion(mult = c(0.06, 0.06))
-    )
-  }
+  p
 }
 
 #' Wins above/below what payroll predicted, as a diverging bar chart.
@@ -90,15 +70,17 @@ plot_residuals <- function(res, top_n = NULL) {
     ggplot2::labs(
       x = "Wins above / below the payroll prediction",
       y = NULL,
+      # Wrapped explicitly: ggplot captions do not reflow, so a single long
+      # line gets clipped on narrower viewports.
       caption = paste0(
-        "Blue = more wins than payroll predicted · ",
-        "orange = fewer. Zero is the regression line."
+        "Blue = more wins than payroll predicted; orange = fewer.\n",
+        "Zero is the regression line."
       )
     ) +
     theme_mlb() +
     ggplot2::theme(
       panel.grid.major.y = ggplot2::element_blank(),
-      axis.text.y = ggplot2::element_text(color = PAL$ink_dim, size = 10)
+      axis.text.y = ggplot2::element_text(color = PAL$ink_dim, size = 12.5)
     )
 }
 
@@ -129,7 +111,7 @@ plot_season_trend <- function(trend, highlight = NULL) {
     ggplot2::annotate(
       "text", x = max(trend$season) + 0.6, y = mean_r2,
       label = sprintf("mean %.2f", mean_r2), hjust = 0, vjust = -0.5,
-      color = PAL$ink_muted, size = 3.1, family = "mono"
+      color = PAL$ink_muted, size = 4, family = "mono"
     ) +
     ggplot2::scale_y_continuous(
       labels = scales::label_number(accuracy = 0.01),
@@ -148,8 +130,8 @@ plot_season_trend <- function(trend, highlight = NULL) {
       y = "R-squared",
       title = "Share of win% variance explained by payroll, by season",
       caption = paste0(
-        "Each bar is a separate 30-team regression. Single seasons are noisy; ",
-        "the run of bars is the more reliable story."
+        "Each bar is a separate 30-team regression.\n",
+        "Single seasons are noisy; the run of bars is the more reliable story."
       )
     ) +
     theme_mlb()
