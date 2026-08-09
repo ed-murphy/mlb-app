@@ -75,6 +75,14 @@ tests/testthat/           test suite (runs offline)
 
 ## Development
 
+`renv.lock` records only what the *running app* needs, because the lockfile
+ships inside the deployment bundle and everything in it gets built on the
+production image. Tooling is installed separately:
+
+```r
+renv::install(c("testthat", "lintr", "rsconnect"))   # not in renv.lock
+```
+
 ```bash
 Rscript tests/testthat.R        # full suite, no network needed
 Rscript tools/canary.R          # verify the live scrape still works
@@ -99,11 +107,18 @@ regression quietly runs on 29 teams.
 ## Deploying
 
 ```r
+renv::install("rsconnect")   # if not already present
 rsconnect::deployApp()
 ```
 
 `.rscignore` keeps tests, CI config, and the data-build scripts out of the
-bundle.
+bundle; `.renvignore` keeps their dependencies out of `renv.lock`.
+
+Pinned versions track current CRAN deliberately. When a pin falls behind,
+prebuilt Linux binaries stop existing for it and both CI and the deploy fall
+back to compiling from source — which fails outright for packages needing
+system libraries (`V8`, `magick`). Run `renv::update()` periodically rather
+than letting the lockfile drift.
 
 ## License
 
