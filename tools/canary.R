@@ -18,10 +18,13 @@ note <- function(...) state$problems <- c(state$problems, paste0(...))
 
 message("Canary: checking season ", yr)
 
-payroll <- tryCatch(fetch_payroll(yr), error = function(e) {
-  note("fetch_payroll(", yr, ") failed: ", conditionMessage(e))
-  NULL
-})
+payroll <- tryCatch(
+  fetch_payroll(yr, timeout = 30, max_tries = 4),
+  error = function(e) {
+    note("fetch_payroll(", yr, ") failed: ", conditionMessage(e))
+    NULL
+  }
+)
 
 if (!is.null(payroll)) {
   message("  payroll rows: ", nrow(payroll))

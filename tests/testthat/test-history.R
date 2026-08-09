@@ -96,3 +96,43 @@ test_that("with_cache re-runs only after the ttl expires", {
   expect_equal(with_cache(key, ttl = -1, f), 2)  # expired, recomputed
   expect_equal(calls, 2)
 })
+
+test_that("with_cache falls back to a stale entry when the refresh fails", {
+  key <- paste0("test-", as.integer(runif(1, 1, 1e6)))
+  expect_equal(with_cache(key, ttl = 60, function() "fresh"), "fresh")
+
+  # Expired entry plus a dead source: the stale value beats an error.
+  boom <- function() stop("Spotrac did not respond in time.")
+  expect_warning(got <- with_cache(key, ttl = -1, boom), "Serving the cached")
+  expect_equal(got, "fresh")
+
+  # The failure must not have rewritten the entry, so a later call retries.
+  expect_equal(with_cache(key, ttl = -1, function() "second"), "second")
+})
+
+test_that("with_cache propagates the error when there is nothing cached", {
+  key <- paste0("test-", as.integer(runif(1, 1, 1e6)))
+  expect_error(with_cache(key, ttl = 60, function() stop("Spotrac is down")),
+               "Spotrac is down")
+})
+
+test_that("payroll_url uses Spotrac's canonical form, not the redirect", {
+  # The /mlb/payroll/<year>/ form only 302s here, and that hop is where the
+  # live app was timing out.
+  expect_equal(payroll_url(2026),
+               "https://www.spotrac.com/mlb/payroll/_/year/2026")
+  expect_equal(payroll_url("2019"),
+               "https://www.spotrac.com/mlb/payroll/_/year/2019")
+})
+
+test_that("a Spotrac failure surfaces as a readable message, not a backtrace", {
+  timed_out <- structure(
+    class = c("httr2_failure", "rlang_error", "error", "condition"),
+    list(message = paste("Failed to perform HTTP request.\nCaused by error in",
+                         "`curl::curl_fetch_memory()`:\n! Timeout was reached"))
+  )
+  msg <- spotrac_failure(timed_out, 2026)
+  expect_match(msg, "did not respond in time")
+  expect_match(msg, "2026")
+  expect_false(grepl("curl_fetch_memory", msg))
+})

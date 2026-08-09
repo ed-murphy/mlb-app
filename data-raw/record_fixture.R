@@ -11,17 +11,10 @@ for (f in list.files("R", pattern = "[.][Rr]$", full.names = TRUE)) source(f)
 args <- commandArgs(trailingOnly = TRUE)
 yr <- if (length(args)) as.integer(args[1]) else current_season() - 1L
 
-url <- paste0("https://www.spotrac.com/mlb/payroll/", yr, "/")
-message("Recording ", url)
+message("Recording ", payroll_url(yr))
 
-tbl <- httr2::request(url) |>
-  httr2::req_user_agent("mlb-app (https://github.com/ed-murphy/mlb-app)") |>
-  httr2::req_timeout(30) |>
-  httr2::req_retry(max_tries = 3) |>
-  httr2::req_perform() |>
-  httr2::resp_body_html() |>
-  rvest::html_elements("table") |>
-  (\(x) x[[1]])()
+# Nothing is waiting on this, so be patient where the app cannot be.
+tbl <- fetch_payroll_html(yr, timeout = 30, max_tries = 4)
 
 dest_dir <- "tests/testthat/fixtures"
 dir.create(dest_dir, recursive = TRUE, showWarnings = FALSE)

@@ -31,7 +31,7 @@ for (yr in seasons) {
   message("[", yr, "] fetching…")
   got <- tryCatch({
     standings <- fetch_standings(yr)
-    payroll   <- fetch_payroll(yr)
+    payroll   <- fetch_payroll(yr, timeout = 30, max_tries = 4)
     merge_season(standings, payroll, yr)
   }, error = function(e) {
     message("  ! failed: ", conditionMessage(e))

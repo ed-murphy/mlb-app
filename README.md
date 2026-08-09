@@ -26,7 +26,9 @@ and it has never been close to the whole story.
 - **Standings** — the MLB Stats API, via [`baseballr`](https://billpetti.github.io/baseballr/).
 - **Payroll** — scraped from [Spotrac](https://www.spotrac.com/mlb/payroll/).
   `baseballr::sptrc_league_payrolls()` hardcodes column positions that no
-  longer match Spotrac's table, so the app parses the page directly.
+  longer match Spotrac's table, so the app parses the page directly. Requests
+  go to the canonical `/mlb/payroll/_/year/<year>` URL and identify themselves
+  as this project; a browser user-agent gets a 403.
 
 Things worth knowing before drawing conclusions:
 
@@ -95,9 +97,18 @@ Spotrac's markup will change eventually. A scheduled GitHub Action runs
 `tools/canary.R` daily and opens an issue when the live path stops producing a
 full 30-team league. To fix:
 
-1. Update `parse_payroll_table()` in `R/data.R`.
-2. Re-record the fixture: `Rscript data-raw/record_fixture.R 2024`.
+1. Update `parse_payroll_table()` in `R/data.R`. If only the payroll header was
+   renamed, adding the new name to `PAYROLL_COLUMNS` is the whole fix.
+2. Re-record a fixture: `Rscript data-raw/record_fixture.R 2025`. The recorded
+   layouts under `tests/testthat/fixtures/` are all replayed by the parsing
+   tests, so leave the older ones in place — Spotrac's CDN serves stale
+   variants for a while after a change.
 3. If a franchise rebranded, add the old code to `SPOTRAC_ABBR_FIXES`.
+
+The fetch itself is deliberately impatient (`fetch_payroll_html()`: 12s, two
+tries) because a page load waits on it. Offline callers pass longer values. If
+the fetch fails but the season was loaded earlier, `with_cache()` serves the
+stale copy rather than showing an error.
 
 That crosswalk matters more than it looks. Spotrac uses period-correct codes
 (`OAK`, `FLA`, `ANA`) while `mlbplotR` uses current ones (`ATH`, `MIA`,

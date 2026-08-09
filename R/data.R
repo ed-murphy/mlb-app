@@ -45,6 +45,12 @@ available_seasons <- function(today = Sys.Date()) {
 
 # ── Spotrac payroll ───────────────────────────────────────────────────────────
 
+# Spotrac has served two shapes of this table. The wide one labels the payroll
+# column "Total Payroll Allocations"; the narrower one now in use labels it
+# just "TOTAL PAYROLL". The dollar figures are identical, so accept either
+# rather than breaking on a header rename -- and expect a third eventually.
+PAYROLL_COLUMNS <- c("total_payroll_allocations", "total_payroll")
+
 #' Parse a Spotrac payroll table into abbr/payroll columns.
 #'
 #' Split out from the fetch so it can be tested against a recorded fixture
@@ -53,23 +59,29 @@ available_seasons <- function(today = Sys.Date()) {
 parse_payroll_table <- function(tbl) {
   tbl <- janitor::clean_names(tbl)
 
-  required <- c("team", "total_payroll_allocations")
-  missing <- setdiff(required, names(tbl))
+  pay_col <- intersect(PAYROLL_COLUMNS, names(tbl))[1]
+  missing <- c(
+    if (!"team" %in% names(tbl)) "team",
+    if (is.na(pay_col)) {
+      paste0("a payroll column (one of: ",
+             paste(PAYROLL_COLUMNS, collapse = ", "), ")")
+    }
+  )
   if (length(missing)) {
     stop("Spotrac table is missing expected column(s): ",
          paste(missing, collapse = ", "),
          ". The page layout has probably changed.", call. = FALSE)
   }
 
-  out <- tbl |>
-    dplyr::transmute(
-      # Team cell looks like "NYM\n\n\t\t\t\n   NYM" -- the leading token is
-      # the abbreviation.
-      team_abbr = trimws(sub("[\r\n\t].*$", "", team)),
-      payroll_m = suppressWarnings(
-        as.numeric(gsub("[$,]", "", total_payroll_allocations)) / 1e6
-      )
-    ) |>
+  out <- tibble::tibble(
+    # Team cell repeats the code around whitespace -- "NYM\n\n\t\t\t\n   NYM"
+    # in the wide layout, "NYM NYM" in the narrow one. Either way the leading
+    # token is the abbreviation.
+    team_abbr = sub("\\s.*$", "", trimws(tbl[["team"]])),
+    payroll_m = suppressWarnings(
+      as.numeric(gsub("[^0-9.]", "", tbl[[pay_col]])) / 1e6
+    )
+  ) |>
     # Drop the league-total footer row and anything unparseable.
     dplyr::filter(
       grepl("^[A-Z]{2,3}$", team_abbr),
@@ -85,15 +97,51 @@ parse_payroll_table <- function(tbl) {
   out
 }
 
-#' Fetch one season of team payroll from Spotrac.
-fetch_payroll <- function(yr) {
-  url <- paste0("https://www.spotrac.com/mlb/payroll/", yr, "/")
+# Spotrac's canonical payroll URL. The older /mlb/payroll/<year>/ form still
+# resolves, but only via a 302 to this one, and that extra hop is a second
+# chance to time out -- a cold redirect was measured at 9s against 0.5s here.
+payroll_url <- function(yr) {
+  paste0("https://www.spotrac.com/mlb/payroll/_/year/", as.integer(yr))
+}
 
-  resp <- httr2::request(url) |>
-    httr2::req_user_agent("mlb-app (https://github.com/ed-murphy/mlb-app)") |>
-    httr2::req_timeout(30) |>
-    httr2::req_retry(max_tries = 3, backoff = function(i) 2^i) |>
-    httr2::req_perform()
+# Spotrac fronts the site with a bot filter that 403s a browser user-agent
+# string; the honest project one is what gets through. Do not "fix" this by
+# pretending to be Chrome.
+SPOTRAC_USER_AGENT <- "mlb-app (https://github.com/ed-murphy/mlb-app)"
+
+#' Turn an httr2 condition into something worth showing a user.
+#'
+#' The raw message is a curl_fetch_memory() backtrace, which tells whoever is
+#' looking at the app nothing actionable.
+spotrac_failure <- function(e, yr) {
+  reason <- if (inherits(e, "httr2_http")) {
+    paste0("Spotrac returned HTTP ", httr2::resp_status(e$resp), ".")
+  } else {
+    "Spotrac did not respond in time."
+  }
+  paste0(reason, " The ", yr, " payroll could not be loaded; earlier seasons",
+         " come from bundled history and are unaffected.")
+}
+
+#' Download the payroll <table> element for one season.
+#'
+#' Timeouts are deliberately short and retried: the app blocks a page load on
+#' this, so a bounded ~25s worst case beats one patient 30s attempt that ends
+#' in an error anyway. Offline callers (canary, history build) pass more.
+fetch_payroll_html <- function(yr, timeout = 12, max_tries = 2) {
+  url <- payroll_url(yr)
+
+  resp <- tryCatch(
+    httr2::request(url) |>
+      httr2::req_user_agent(SPOTRAC_USER_AGENT) |>
+      httr2::req_timeout(timeout) |>
+      # retry_on_failure is off by default, so without it a timeout -- the
+      # single most likely failure here -- is fatal on the first try.
+      httr2::req_retry(max_tries = max_tries, retry_on_failure = TRUE,
+                       backoff = function(i) 1) |>
+      httr2::req_perform(),
+    error = function(e) stop(spotrac_failure(e, yr), call. = FALSE)
+  )
 
   tables <- resp |>
     httr2::resp_body_html() |>
@@ -104,7 +152,12 @@ fetch_payroll <- function(yr) {
          call. = FALSE)
   }
 
-  parse_payroll_table(rvest::html_table(tables[[1]]))
+  tables[[1]]
+}
+
+#' Fetch one season of team payroll from Spotrac.
+fetch_payroll <- function(yr, ...) {
+  parse_payroll_table(rvest::html_table(fetch_payroll_html(yr, ...)))
 }
 
 # ── MLB standings ─────────────────────────────────────────────────────────────
@@ -186,16 +239,38 @@ merge_season <- function(standings, payroll, yr) {
 }
 
 #' Run `fn()` behind a disk cache entry that expires after `ttl` seconds.
+#'
+#' An expired entry is still preferred to nothing when the refresh fails.
+#' Spotrac being unreachable for an hour should not blank out the season when
+#' this morning's payroll is sitting on disk -- payroll barely moves anyway,
+#' and stale-but-real beats an error page.
 with_cache <- function(key, ttl, fn) {
   path <- file.path(.cache_dir(), paste0(key, ".rds"))
+
+  cached <- NULL
+  have_cached <- FALSE
   if (file.exists(path)) {
-    age <- as.numeric(difftime(Sys.time(), file.mtime(path), units = "secs"))
-    if (age < ttl) {
-      cached <- try(readRDS(path), silent = TRUE)
-      if (!inherits(cached, "try-error")) return(cached)
+    hit <- try(readRDS(path), silent = TRUE)
+    if (!inherits(hit, "try-error")) {
+      cached <- hit
+      have_cached <- TRUE
+      age <- as.numeric(difftime(Sys.time(), file.mtime(path), units = "secs"))
+      if (age < ttl) return(cached)
     }
   }
-  value <- fn()
+
+  failed <- FALSE
+  value <- tryCatch(fn(), error = function(e) {
+    if (!have_cached) stop(e)
+    failed <<- TRUE
+    # Only the log sees this; the point is that the user sees a chart.
+    warning("Refreshing '", key, "' failed (", conditionMessage(e),
+            "). Serving the cached copy instead.", call. = FALSE)
+    NULL
+  })
+  # Leave the file's mtime alone on failure so the next request retries.
+  if (failed) return(cached)
+
   try(saveRDS(value, path), silent = TRUE)
   value
 }
