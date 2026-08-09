@@ -1,0 +1,74 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      # renv::restore() resolves against the repository recorded in
+      # renv.lock, which is a plain CRAN mirror serving source only. Point it
+      # at Posit Package Manager instead so restore gets prebuilt binaries
+      # rather than compiling stringi, V8 and friends on every run.
+      RENV_CONFIG_REPOS_OVERRIDE: https://packagemanager.posit.co/cran/latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      # Packages install as prebuilt Linux binaries, but those binaries link
+      # against system shared libraries that ubuntu-latest does not ship.
+      # Without these, magick installs and then fails renv's load test with
+      # "libMagick++-6.Q16.so.9: cannot open shared object file", and V8 fails
+      # right after. renv prints this exact list when it restores.
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake gsfonts libcurl4-openssl-dev libmagick++-dev \
+            libnode-dev pandoc
+
+      - uses: r-lib/actions/setup-renv@v2
+
+      # testthat is deliberately absent from renv.lock: the lockfile ships in
+      # the deployment bundle, so anything recorded there gets installed on the
+      # production image. Installed here instead, not snapshotted.
+      - name: Install test-only dependencies
+        run: renv::install("testthat")
+        shell: Rscript {0}
+
+      - name: Run tests
+        run: Rscript tests/testthat.R
+
+  lint:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      # lintr is a CI-only tool, installed directly rather than added to
+      # renv.lock so it never ends up in the deployment bundle.
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: any::lintr
+
+      - name: Lint
+        run: lintr::lint_dir(".")
+        shell: Rscript {0}

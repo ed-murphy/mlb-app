@@ -1,0 +1,18 @@
+linters: linters_with_defaults(
+    line_length_linter(80),
+    # Constants are SCREAMING_SNAKE_CASE (PAL, HISTORY, FIRST_SEASON) and
+    # helpers are snake_case; allow both.
+    object_name_linter(styles = c("snake_case", "SNAKE_CASE", "symbols")),
+    # Column names are referenced bare inside dplyr verbs, which this flags.
+    object_usage_linter = NULL,
+    # Test doubles count their own invocations with `<<-`, which is the
+    # idiomatic way to do it and not worth contorting around.
+    assignment_linter = NULL
+  )
+exclusions: list(
+    "renv",
+    "renv.lock",
+    ".Rprofile",
+    "tests/testthat/fixtures"
+  )
+encoding: "UTF-8"
