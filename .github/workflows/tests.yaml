@@ -27,6 +27,13 @@ jobs:
 
       - uses: r-lib/actions/setup-renv@v2
 
+      # testthat is deliberately absent from renv.lock: the lockfile ships in
+      # the deployment bundle, so anything recorded there gets installed on the
+      # production image. Installed here instead, not snapshotted.
+      - name: Install test-only dependencies
+        run: renv::install("testthat")
+        shell: Rscript {0}
+
       - name: Run tests
         run: Rscript tests/testthat.R
 

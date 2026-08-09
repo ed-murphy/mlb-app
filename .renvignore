@@ -1,0 +1,12 @@
+# Paths renv should not scan when resolving dependencies.
+#
+# renv.lock is shipped in the deployment bundle, so anything recorded there
+# gets installed on the production image. Test and tooling dependencies
+# (testthat and its chain: pkgload, diffobj, callr, ...) have no business
+# there -- they slowed the build and bloated the image without being used by
+# the running app.
+#
+# CI installs testthat explicitly instead. See .github/workflows/tests.yaml.
+tests/
+data-raw/
+tools/

@@ -35,6 +35,11 @@ jobs:
       - name: Rebuild history
         run: Rscript data-raw/build_history.R ${{ github.event.inputs.seasons }}
 
+      # Not in renv.lock; see the note in tests.yaml.
+      - name: Install test-only dependencies
+        run: renv::install("testthat")
+        shell: Rscript {0}
+
       - name: Verify the rebuilt file
         run: Rscript tests/testthat.R
 
