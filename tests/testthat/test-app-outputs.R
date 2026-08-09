@@ -7,8 +7,7 @@ test_that("every output renders for a completed season", {
   history_or_skip()
 
   shiny::testServer(project_path(), {
-    session$setInputs(season_yr = 2024, refresh = 0,
-                      payroll_measure = "payroll_m", log_x = FALSE)
+    session$setInputs(season_yr = 2024, refresh = 0)
 
     expect_equal(output$nteams, "30")
     expect_match(output$r2, "^0\\.[0-9]{3}$")
@@ -30,17 +29,17 @@ test_that("every output renders for a completed season", {
   })
 })
 
-test_that("switching payroll measure and log scale keeps outputs valid", {
+test_that("switching seasons keeps every output valid", {
   skip_if_not(file.exists(project_path("app.R")), "app.R not found")
   history_or_skip()
 
   shiny::testServer(project_path(), {
-    session$setInputs(season_yr = 2019, refresh = 0,
-                      payroll_measure = "payroll_pct_avg", log_x = TRUE)
+    session$setInputs(season_yr = 2019, refresh = 0)
 
     expect_equal(output$nteams, "30")
     expect_match(output$r2, "^0\\.[0-9]{3}$")
     expect_match(output$r2_interp, "Payroll explains")
+    expect_match(output$resid_table$html, "mlb-table")
   })
 })
 
@@ -49,8 +48,7 @@ test_that("the status line reports the bundled-history source", {
   history_or_skip()
 
   shiny::testServer(project_path(), {
-    session$setInputs(season_yr = 2024, refresh = 0,
-                      payroll_measure = "payroll_m", log_x = FALSE)
+    session$setInputs(season_yr = 2024, refresh = 0)
     expect_match(output$status$html, "30 teams")
     expect_match(output$status$html, "bundled history")
   })

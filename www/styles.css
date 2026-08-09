@@ -20,17 +20,26 @@
   --font-display: 'Bebas Neue', 'Arial Narrow', Impact, sans-serif;
 }
 
+/* Bootstrap's own base is 14px, which left most of this UI reading small.
+   Everything below is sized in rem against this so the whole page scales
+   together -- change this one value to dial the entire app up or down. */
+html {
+  font-size: 18px;
+}
+
 body {
   background-color: var(--bg);
   color: var(--ink);
   font-family: var(--font-mono);
+  font-size: 1rem;
+  line-height: 1.6;
   margin: 0;
-  padding: 20px 30px;
+  padding: 24px 34px;
 }
 
 h2 {
   font-family: var(--font-display);
-  font-size: 2.6rem;
+  font-size: 3rem;
   letter-spacing: 0.08em;
   color: #f0f6fc;
   margin-bottom: 0;
@@ -38,9 +47,9 @@ h2 {
 
 .subtitle {
   color: var(--ink-muted);
-  font-size: 0.78rem;
-  margin-top: 4px;
-  margin-bottom: 24px;
+  font-size: 0.95rem;
+  margin-top: 6px;
+  margin-bottom: 26px;
   letter-spacing: 0.04em;
 }
 
@@ -58,9 +67,9 @@ h2 {
   background-color: #238636;
   border-color: #238636;
   font-family: var(--font-mono);
-  font-size: 0.82rem;
+  font-size: 1rem;
   letter-spacing: 0.04em;
-  padding: 8px 20px;
+  padding: 10px 22px;
   border-radius: 6px;
 }
 .btn-primary:hover { background-color: #2ea043; border-color: #2ea043; }
@@ -74,10 +83,10 @@ a:focus-visible {
 }
 
 #status_msg {
-  font-size: 0.78rem;
+  font-size: 0.95rem;
   color: var(--ink-muted);
-  margin-top: 10px;
-  min-height: 18px;
+  margin-top: 12px;
+  min-height: 22px;
 }
 
 .status-error { color: #f85149; }
@@ -92,11 +101,11 @@ a:focus-visible {
 
 .card h4 {
   font-family: var(--font-display);
-  font-size: 1.7rem;
+  font-size: 2.1rem;
   letter-spacing: 0.06em;
   color: var(--accent);
   margin-top: 0;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 pre {
@@ -104,26 +113,27 @@ pre {
   border: 1px solid var(--border);
   color: var(--ink-dim);
   font-family: var(--font-mono);
-  font-size: 0.95rem;
+  font-size: 1rem;
+  line-height: 1.5;
   border-radius: 6px;
-  padding: 14px;
+  padding: 16px;
   overflow-x: auto;
   white-space: pre-wrap;
 }
 
 .stat-row {
   display: flex;
-  gap: 14px;
-  margin-bottom: 14px;
+  gap: 16px;
+  margin-bottom: 16px;
   flex-wrap: wrap;
 }
 
 .stat-chip {
   background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: 20px;
-  padding: 8px 18px;
-  font-size: 1rem;
+  border-radius: 24px;
+  padding: 10px 22px;
+  font-size: 1.2rem;
   color: var(--ink-dim);
   white-space: nowrap;
 }
@@ -146,9 +156,9 @@ pre {
   background: rgba(13, 17, 23, 0.96);
   border: 1px solid var(--accent);
   border-radius: 6px;
-  padding: 8px 12px;
-  font-size: 0.82rem;
-  line-height: 1.5;
+  padding: 10px 15px;
+  font-size: 1rem;
+  line-height: 1.55;
   color: var(--ink-dim);
   white-space: nowrap;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
@@ -163,9 +173,9 @@ pre {
 
 .note {
   color: var(--ink-muted);
-  font-size: 0.92rem;
+  font-size: 1.1rem;
   margin-bottom: 14px;
-  line-height: 1.5;
+  line-height: 1.6;
 }
 
 /* Tabs */
@@ -173,8 +183,9 @@ pre {
 .nav-tabs > li > a {
   color: var(--ink-muted);
   font-family: var(--font-mono);
-  font-size: 0.82rem;
+  font-size: 1.05rem;
   letter-spacing: 0.04em;
+  padding: 12px 20px;
   border: none;
   background: transparent;
 }
@@ -194,28 +205,29 @@ pre {
   color: var(--ink) !important;
   border-color: var(--border) !important;
   font-family: var(--font-mono);
-  font-size: 0.85rem;
+  font-size: 1.05rem;
 }
+.selectize-input { padding: 10px 14px !important; }
 .selectize-dropdown .active { background-color: #2d3540 !important; }
 .control-label {
   color: var(--ink-muted);
-  font-size: 0.78rem;
+  font-size: 0.95rem;
   letter-spacing: 0.04em;
   font-weight: 400;
+  margin-bottom: 6px;
 }
-.checkbox label, .radio label { color: var(--ink-dim); font-size: 0.85rem; }
 
 /* Data table */
 .table-wrap { overflow-x: auto; }
 table.mlb-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.88rem;
+  font-size: 1.05rem;
   color: var(--ink-dim);
 }
 table.mlb-table th {
   text-align: right;
-  padding: 8px 10px;
+  padding: 11px 13px;
   border-bottom: 1px solid var(--border);
   color: var(--ink-muted);
   font-weight: 600;
@@ -225,7 +237,7 @@ table.mlb-table th:first-child,
 table.mlb-table td:first-child { text-align: left; }
 table.mlb-table td {
   text-align: right;
-  padding: 7px 10px;
+  padding: 10px 13px;
   border-bottom: 1px solid rgba(48, 54, 61, 0.5);
   white-space: nowrap;
 }

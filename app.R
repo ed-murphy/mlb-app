@@ -36,26 +36,8 @@ ui <- fluidPage(
         selectInput("season_yr", "Season",
                     choices  = available_seasons(),
                     selected = current_season()),
-        radioButtons(
-          "payroll_measure", "Payroll measure",
-          choices = c("Dollars ($M)"        = "payroll_m",
-                      "% of league average" = "payroll_pct_avg"),
-          selected = "payroll_m"
-        ),
-        checkboxInput("log_x", "Log scale payroll", value = FALSE),
         actionButton("refresh", "↻  Refresh Data", class = "btn-primary"),
         div(id = "status_msg", uiOutput("status"))
-      ),
-      div(
-        class = "card",
-        h4("Read This First"),
-        div(
-          class = "note",
-          "Payroll is Spotrac's total allocation, not cash actually paid out. ",
-          "Thirty teams is a small sample: a single season's R² moves around ",
-          "a lot, and a positive fit is not evidence that spending ",
-          tags$em("causes"), " winning."
-        )
       )
     ),
 
@@ -99,8 +81,10 @@ ui <- fluidPage(
           "Payroll Efficiency",
           div(class = "card",
               div(class = "note", textOutput("resid_blurb"))),
+          # 30 rows of team labels at the larger text size need roughly 26px
+          # each; anything shorter and the labels collide.
           div(class = "plot-container",
-              plotOutput("resid_plot", height = "560px")),
+              plotOutput("resid_plot", height = "780px")),
           div(class = "card",
               h4("Full Table"),
               div(class = "table-wrap", uiOutput("resid_table")))
@@ -130,15 +114,13 @@ server <- function(input, output, session) {
 
   filtered <- reactive(usable_season(season_data()))
 
-  measure <- reactive(input$payroll_measure %||% "payroll_m")
-
   fit <- reactive({
     df <- filtered()
     if (is.null(df)) return(NULL)
-    fit_payroll_model(df, x = measure(), log_x = isTRUE(input$log_x))
+    fit_payroll_model(df)
   })
 
-  stats_now <- reactive(model_stats(fit(), filtered(), x = measure()))
+  stats_now <- reactive(model_stats(fit(), filtered()))
 
   output$status <- renderUI({
     res <- season_data()
@@ -171,9 +153,7 @@ server <- function(input, output, session) {
         ))
       }
       f <- fit()
-      band <- prediction_band(f, df, x = measure(), log_x = isTRUE(input$log_x))
-      plot_payroll_scatter(df, f, band, x = measure(),
-                           log_x = isTRUE(input$log_x))
+      plot_payroll_scatter(df, f, prediction_band(f, df))
     },
     alt = reactive({
       st <- stats_now()
@@ -191,7 +171,7 @@ server <- function(input, output, session) {
   output$payroll_hover_tip <- renderUI({
     df <- filtered()
     hover <- input$payroll_hover
-    hit <- hover_target(df, hover, xvar = measure())
+    hit <- hover_target(df, hover)
     if (is.null(hit)) return(NULL)
 
     # Flip the tooltip to the other side near the right edge so it cannot run
@@ -233,12 +213,21 @@ server <- function(input, output, session) {
   output$r2_interp <- renderText({
     st <- stats_now()
     if (is.null(st)) return("Not enough data to fit a model.")
-    sprintf(paste("Payroll explains %.1f%% of win%% variance in %s — %s",
-                  "Rank correlation (Spearman ρ = %.2f, p %s) is shown",
-                  "alongside R² because the relationship need not be linear."),
-            st$r_squared * 100, input$season_yr,
-            interpret_r2(st$r_squared), st$spearman_rho,
-            format_p(st$spearman_p))
+    sprintf(paste(
+      "Payroll explains %.1f%% of the variation in win%% across the %s",
+      "season — %s",
+      "A second check ignores dollar amounts and compares rankings instead:",
+      "list the teams from highest payroll to lowest, list them again from",
+      "best record to worst, then see how closely the two lists agree.",
+      "Here the two orders %s agree (Spearman ρ = %.2f, %s) — a ρ of 0 means",
+      "payroll tells you nothing about where a team finishes, and 1 would",
+      "mean they match exactly. It sits alongside R² because it",
+      "makes no assumption that the relationship follows a straight line,",
+      "and a few enormous payrolls pull it around far less."
+    ),
+    st$r_squared * 100, input$season_yr, interpret_r2(st$r_squared),
+    interpret_rho(st$spearman_rho), st$spearman_rho,
+    format_p_label(st$spearman_p))
   })
 
   output$lm_summary <- renderPrint({
@@ -251,7 +240,7 @@ server <- function(input, output, session) {
   residuals_tbl <- reactive({
     df <- filtered()
     if (is.null(df)) return(NULL)
-    payroll_residuals(fit(), df, x = measure())
+    payroll_residuals(fit(), df)
   })
 
   output$resid_blurb <- renderText({
@@ -320,9 +309,7 @@ server <- function(input, output, session) {
     })
   }, ignoreNULL = FALSE)
 
-  trend <- reactive({
-    season_trend(all_seasons(), x = "payroll_m", log_x = isTRUE(input$log_x))
-  })
+  trend <- reactive(season_trend(all_seasons()))
 
   output$trend_plot <- renderPlot(
     {
